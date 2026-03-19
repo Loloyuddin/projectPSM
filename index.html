@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parcel Rack — Courier Portal</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary:   #1a56db;
+      --success:   #057a55;
+      --danger:    #c81e1e;
+      --warning:   #d97706;
+      --bg:        #f3f4f6;
+      --card:      #ffffff;
+      --text:      #111827;
+      --muted:     #6b7280;
+      --border:    #e5e7eb;
+      --radius:    14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+    }
+    header .brand { display: flex; align-items: center; gap: 12px; }
+    header .brand svg { width: 36px; height: 36px; }
+    header h1 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+    header h1 small { display: block; font-size: .75rem; font-weight: 400; opacity: .85; }
+    .lang-btn {
+      background: rgba(255,255,255,.18);
+      border: 1px solid rgba(255,255,255,.35);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: .82rem;
+      font-weight: 600;
+      transition: background .2s;
+    }
+    .lang-btn:hover { background: rgba(255,255,255,.3); }
+
+    /* ── Main Container ── */
+    main {
+      max-width: 520px;
+      margin: 32px auto;
+      padding: 0 16px 60px;
+    }
+
+    /* ── Step Indicator ── */
+    .steps {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      margin-bottom: 28px;
+    }
+    .step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .step-circle {
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: .9rem;
+      background: var(--border);
+      color: var(--muted);
+      transition: all .3s;
+    }
+    .step.active   .step-circle { background: var(--primary); color: #fff; }
+    .step.done     .step-circle { background: var(--success); color: #fff; }
+    .step-label { font-size: .68rem; color: var(--muted); text-align: center; max-width: 60px; }
+    .step.active .step-label { color: var(--primary); font-weight: 600; }
+    .step-line {
+      flex: 1; height: 2px;
+      background: var(--border);
+      margin: 0 4px;
+      margin-bottom: 18px;
+      max-width: 50px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 28px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07), 0 4px 16px rgba(0,0,0,.04);
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .card-sub {
+      font-size: .85rem;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    /* ── Size Tabs ── */
+    .size-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .size-tab {
+      flex-shrink: 0;
+      padding: 7px 18px;
+      border-radius: 20px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: .85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .2s;
+      color: var(--muted);
+    }
+    .size-tab:hover { border-color: var(--primary); color: var(--primary); }
+    .size-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .size-tab .avail-count {
+      font-size: .72rem;
+      font-weight: 400;
+      margin-left: 4px;
+      opacity: .8;
+    }
+
+    /* ── Locker Grid ── */
+    .drawer-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .drawer-btn {
+      border: 2px solid var(--border);
+      background: #fff;
+      border-radius: 12px;
+      padding: 14px 8px 12px;
+      cursor: pointer;
+      text-align: center;
+      transition: all .2s;
+      position: relative;
+      outline: none;
+    }
+    .drawer-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(26,86,219,.1);
+      transform: translateY(-2px);
+    }
+    .drawer-btn.selected {
+      border-color: var(--primary);
+      background: #eff6ff;
+      box-shadow: 0 0 0 3px rgba(26,86,219,.15);
+    }
+    .drawer-btn:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+      background: #f9fafb;
+    }
+    .drawer-icon { font-size: 1.5rem; margin-bottom: 6px; }
+    .drawer-label { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .drawer-size-text { font-size: .7rem; color: var(--muted); margin-top: 2px; }
+    .drawer-status-badge {
+      position: absolute;
+      top: 6px; right: 6px;
+      font-size: .6rem;
+      font-weight: 700;
+      padding: 2px 5px;
+      border-radius: 8px;
+    }
+    .badge-empty    { background: #d1fae5; color: #065f46; }
+    .badge-occupied { background: #fee2e2; color: #991b1b; }
+    .badge-unlocked { background: #dbeafe; color: #1e40af; }
+
+    /* ── Form ── */
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 6px; }
+    input[type="text"], input[type="tel"] {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: .95rem;
+      outline: none;
+      transition: border .2s;
+    }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,86,219,.1); }
+    .hint { font-size: .75rem; color: var(--muted); margin-top: 5px; }
+
+    /* ── Buttons ── */
+    .btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-size: .97rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      margin-top: 4px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #1648c8; }
+    .btn-primary:disabled { background: #93c5fd; cursor: not-allowed; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #046c4e; }
+    .btn-outline {
+      background: transparent;
+      border: 2px solid var(--border);
+      color: var(--text);
+      margin-top: 8px;
+    }
+    .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-whatsapp {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-size: .97rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      margin-top: 8px;
+      background: #25D366;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-whatsapp:hover { background: #1fb855; }
+
+    /* ── Info Row ── */
+    .info-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f9fafb;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 8px 0;
+      font-size: .88rem;
+    }
+    .info-row strong { flex: 1; text-align: left; }
+
+    /* ── Alert ── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: .88rem;
+      margin-bottom: 14px;
+      display: none;
+    }
+    .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-info  { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+    .alert.show  { display: block; }
+
+    /* ── Success Screen ── */
+    .success-screen { text-align: center; padding: 10px 0; }
+    .success-icon {
+      width: 72px; height: 72px;
+      background: #d1fae5;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px;
+      font-size: 2rem;
+    }
+    .success-screen h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: 8px; }
+    .success-screen p { color: var(--muted); font-size: .9rem; margin-bottom: 8px; }
+    .token-display {
+      display: inline-block;
+      font-size: 1.4rem;
+      font-weight: 800;
+      letter-spacing: .2em;
+      color: var(--primary);
+      background: #eff6ff;
+      padding: 10px 24px;
+      border-radius: 10px;
+      margin: 4px 0;
+      font-family: monospace;
+    }
+
+    /* ── QR Code ── */
+    #qr-container {
+      display: flex;
+      justify-content: center;
+      margin: 16px 0 8px;
+    }
+    #qr-canvas {
+      background: #fff;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      display: inline-block;
+    }
+    .qr-hint {
+      font-size: .75rem;
+      color: var(--muted);
+      text-align: center;
+      margin-bottom: 4px;
+    }
+
+    /* ── Loading ── */
+    .spinner {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Footer ── */
+    .footer-note {
+      text-align: center;
+      font-size: .75rem;
+      color: var(--muted);
+      margin-top: 20px;
+    }
+
+    /* ── Config Warning ── */
+    .config-warn {
+      background: #fef3c7;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: .8rem;
+      margin-bottom: 16px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 36 36" fill="none">
+      <rect width="36" height="36" rx="8" fill="rgba(255,255,255,0.2)"/>
+      <rect x="6" y="8" width="24" height="5" rx="2" fill="white" opacity=".9"/>
+      <rect x="6" y="15" width="24" height="5" rx="2" fill="white" opacity=".75"/>
+      <rect x="6" y="22" width="24" height="5" rx="2" fill="white" opacity=".55"/>
+      <rect x="14" y="6" width="8" height="2" rx="1" fill="white"/>
+    </svg>
+    <h1 id="header-title">Parcel Rack<small id="header-sub">Courier Portal · Portal Kurier</small></h1>
+  </div>
+  <button class="lang-btn" onclick="toggleLang()">🌐 BM/EN</button>
+</header>
+
+<main>
+
+  <div class="config-warn" id="config-warn" style="display:none">
+    ⚠ Firebase not configured. Edit firebaseConfig in the &lt;script&gt; section.
+  </div>
+
+  <!-- Step Indicator -->
+  <div class="steps">
+    <div class="step active" id="step1">
+      <div class="step-circle">1</div>
+      <div class="step-label" id="step1-lbl">Select Drawer</div>
+    </div>
+    <div class="step-line"></div>
+    <div class="step" id="step2">
+      <div class="step-circle">2</div>
+      <div class="step-label" id="step2-lbl">Customer Info</div>
+    </div>
+    <div class="step-line"></div>
+    <div class="step" id="step3">
+      <div class="step-circle">3</div>
+      <div class="step-label" id="step3-lbl">Done</div>
+    </div>
+  </div>
+
+  <!-- SCREEN 1: Select Drawer -->
+  <div id="screen1">
+    <div class="card">
+      <div class="card-title" id="s1-title">Select Empty Drawer</div>
+      <div class="card-sub"  id="s1-sub">Choose the drawer size that fits the parcel. Green = available.</div>
+      <div id="alert-s1" class="alert alert-error"></div>
+
+      <!-- Size filter tabs -->
+      <div class="size-tabs" id="size-tabs">
+        <button class="size-tab active" onclick="filterSize('S')"  id="tab-S">S  <span class="avail-count" id="cnt-S"></span></button>
+        <button class="size-tab"        onclick="filterSize('M')"  id="tab-M">M  <span class="avail-count" id="cnt-M"></span></button>
+        <button class="size-tab"        onclick="filterSize('L')"  id="tab-L">L  <span class="avail-count" id="cnt-L"></span></button>
+        <button class="size-tab"        onclick="filterSize('XL')" id="tab-XL">XL <span class="avail-count" id="cnt-XL"></span></button>
+      </div>
+
+      <div class="drawer-grid" id="drawer-grid">
+        <div style="grid-column:span 4;text-align:center;padding:24px;color:var(--muted)">
+          Loading... / Memuatkan...
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btn-next1" onclick="goToStep2()" disabled>
+      <span id="btn-next1-text">Next → Enter Customer Info</span>
+    </button>
+  </div>
+
+  <!-- SCREEN 2: Customer Info -->
+  <div id="screen2" style="display:none">
+    <div class="card">
+      <div class="card-title" id="s2-title">Customer Details</div>
+      <div class="card-sub"   id="s2-sub">Enter the customer's WhatsApp number to send the pickup link.</div>
+      <div id="alert-s2" class="alert alert-error"></div>
+
+      <div class="form-group">
+        <label id="lbl-phone">Customer WhatsApp Number</label>
+        <input type="tel" id="input-phone" placeholder="60123456789" maxlength="15" />
+        <div class="hint" id="hint-phone">International format without '+'. Example: 60123456789</div>
+      </div>
+
+      <div class="info-row">
+        <span>📦</span>
+        <span id="selected-drawer-label">Selected Drawer:</span>
+        <strong id="selected-drawer-val">—</strong>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="btn-deposit" onclick="submitDeposit()">
+      <span id="btn-deposit-text">Confirm & Generate QR</span>
+    </button>
+    <button class="btn btn-outline" onclick="goToStep1()" id="btn-back">← Back</button>
+  </div>
+
+  <!-- SCREEN 3: Success -->
+  <div id="screen3" style="display:none">
+    <div class="card">
+      <div class="success-screen">
+        <div class="success-icon">✅</div>
+        <h2 id="s3-title">Drawer Assigned!</h2>
+        <p id="s3-p1">Place the parcel inside and close the drawer.</p>
+
+        <div class="info-row">
+          <span>📦</span>
+          <span id="s3-drawer-lbl">Drawer:</span>
+          <strong id="s3-drawer-val">—</strong>
+        </div>
+        <div class="info-row">
+          <span>📱</span>
+          <span id="s3-phone-lbl">WhatsApp sent to:</span>
+          <strong id="s3-phone-val">—</strong>
+        </div>
+        <div class="info-row">
+          <span>🔑</span>
+          <span id="s3-token-lbl">Pickup Code:</span>
+          <strong class="token-display" id="s3-token-val">——</strong>
+        </div>
+
+        <!-- QR Code for receiver -->
+        <div id="qr-container">
+          <div id="qr-canvas"></div>
+        </div>
+        <p class="qr-hint" id="s3-qr-hint">Receiver scans this QR at the locker scanner</p>
+
+        <p id="s3-p2" style="margin-top:10px;font-size:.82rem;color:var(--muted)">
+          Share QR via WhatsApp so the receiver can open the locker.
+        </p>
+      </div>
+    </div>
+
+    <button class="btn-whatsapp" onclick="shareWhatsApp()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
+        <path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.553 4.118 1.522 5.853L.057 23.786a.5.5 0 0 0 .612.612l5.933-1.465A11.944 11.944 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22a9.944 9.944 0 0 1-5.073-1.384l-.363-.215-3.761.929.929-3.761-.215-.363A9.944 9.944 0 0 1 2 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/>
+      </svg>
+      <span id="btn-wa-text">Share QR via WhatsApp</span>
+    </button>
+    <button class="btn btn-success" onclick="resetAll()" id="btn-done" style="margin-top:8px">
+      <span id="btn-done-text">✓ Done — New Deposit</span>
+    </button>
+  </div>
+
+  <div class="footer-note">Smart Parcel Rack · Rak Bungkusan Pintar</div>
+</main>
+
+<script>
+// ════════════════════════════════════════════════════════
+// FIREBASE CONFIG — replace with your project values
+// ════════════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey:            "YOUR_API_KEY",
+  authDomain:        "YOUR_PROJECT.firebaseapp.com",
+  databaseURL:       "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+  projectId:         "YOUR_PROJECT",
+  storageBucket:     "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId:             "YOUR_APP_ID"
+};
+// ════════════════════════════════════════════════════════
+
+const SIZES = ['S','M','L','XL'];
+const LOCKERS_PER_SIZE = 4;
+const SIZE_LABELS = { S: "Small / Kecil", M: "Medium / Sederhana", L: "Large / Besar", XL: "Extra Large / Sangat Besar" };
+const DRAWER_ICONS = { S: "📦", M: "📫", L: "🗃️", XL: "📬" };
+
+// State
+let db = null;
+let allLockers = {};    // { S1: {status, token, size}, ... }
+let activeSize = 'S';
+let selectedLocker = null;
+let currentToken = null;
+let currentPhone = null;
+let lang = "en";
+
+// ── Firebase Init ─────────────────────────────────────
+const isConfigured = !firebaseConfig.apiKey.includes("YOUR");
+if (!isConfigured) {
+  document.getElementById('config-warn').style.display = 'block';
+} else {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+}
+
+// ── Init lockers if first run ─────────────────────────
+async function initLockers() {
+  if (!db) { loadMockLockers(); return; }
+  const snap = await db.ref('lockers').once('value');
+  if (!snap.exists()) {
+    const init = {};
+    SIZES.forEach(sz => {
+      for (let i = 1; i <= LOCKERS_PER_SIZE; i++) {
+        init[`${sz}${i}`] = { status: 'available', token: null, size: sz, assignedAt: null };
+      }
+    });
+    await db.ref('lockers').set(init);
+    allLockers = init;
+  } else {
+    allLockers = snap.val();
+  }
+  updateCountBadges();
+  renderDrawers();
+
+  // Live listener for real-time updates
+  db.ref('lockers').on('value', snap => {
+    allLockers = snap.val() || {};
+    updateCountBadges();
+    renderDrawers();
+  });
+}
+
+function loadMockLockers() {
+  SIZES.forEach(sz => {
+    for (let i = 1; i <= LOCKERS_PER_SIZE; i++) {
+      allLockers[`${sz}${i}`] = {
+        status: Math.random() > 0.6 ? 'occupied' : 'available',
+        token: null, size: sz
+      };
+    }
+  });
+  updateCountBadges();
+  renderDrawers();
+}
+
+// ── Count badges on tabs ──────────────────────────────
+function updateCountBadges() {
+  SIZES.forEach(sz => {
+    const free = Object.values(allLockers).filter(l => l.size === sz && l.status === 'available').length;
+    const el = document.getElementById(`cnt-${sz}`);
+    if (el) el.textContent = `(${free}/${LOCKERS_PER_SIZE})`;
+  });
+}
+
+// ── Size tab filter ───────────────────────────────────
+function filterSize(sz) {
+  activeSize = sz;
+  selectedLocker = null;
+  document.getElementById('btn-next1').disabled = true;
+  SIZES.forEach(s => {
+    document.getElementById(`tab-${s}`).className = 'size-tab' + (s === sz ? ' active' : '');
+  });
+  renderDrawers();
+}
+
+// ── Render locker grid for active size ───────────────
+function renderDrawers() {
+  const grid = document.getElementById('drawer-grid');
+  grid.innerHTML = '';
+  const filtered = Object.entries(allLockers)
+    .filter(([, v]) => v.size === activeSize)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div style="grid-column:span 4;text-align:center;padding:24px;color:var(--muted)">No lockers found.</div>`;
+    return;
+  }
+
+  filtered.forEach(([id, locker]) => {
+    const isAvail = locker.status === 'available';
+    const isSelected = selectedLocker === id;
+    const badgeClass = locker.status === 'available' ? 'badge-empty' : 'badge-occupied';
+    const badgeText = locker.status === 'available'
+      ? (lang === 'ms' ? 'Kosong' : 'Free')
+      : (lang === 'ms' ? 'Penuh' : 'Occupied');
+
+    const btn = document.createElement('button');
+    btn.className = 'drawer-btn' + (isSelected ? ' selected' : '');
+    btn.disabled = !isAvail;
+    btn.onclick = () => selectLocker(id);
+    btn.innerHTML = `
+      <span class="drawer-status-badge ${badgeClass}">${badgeText}</span>
+      <div class="drawer-icon">${DRAWER_ICONS[locker.size]}</div>
+      <div class="drawer-label">${id}</div>
+      <div class="drawer-size-text">${locker.size}</div>
+    `;
+    grid.appendChild(btn);
+  });
+}
+
+function selectLocker(id) {
+  selectedLocker = id;
+  renderDrawers();
+  document.getElementById('btn-next1').disabled = false;
+  document.getElementById('selected-drawer-val').textContent = `${id} — ${SIZE_LABELS[allLockers[id]?.size] || id}`;
+}
+
+// ── Navigation ────────────────────────────────────────
+function goToStep1() {
+  show('screen1'); hide('screen2'); hide('screen3');
+  setStep(1);
+}
+
+function goToStep2() {
+  if (!selectedLocker) { showAlert('alert-s1', t('errSelectDrawer')); return; }
+  document.getElementById('selected-drawer-val').textContent =
+    `${selectedLocker} — ${SIZE_LABELS[allLockers[selectedLocker]?.size] || selectedLocker}`;
+  show('screen2'); hide('screen1'); hide('screen3');
+  setStep(2);
+}
+
+function goToStep3() {
+  hide('screen1'); hide('screen2'); show('screen3');
+  setStep(3);
+}
+
+function setStep(n) {
+  ['step1','step2','step3'].forEach((id, i) => {
+    const el = document.getElementById(id);
+    el.className = 'step' + (i+1 === n ? ' active' : i+1 < n ? ' done' : '');
+  });
+}
+
+function resetAll() {
+  selectedLocker = null;
+  currentToken = null;
+  currentPhone = null;
+  document.getElementById('input-phone').value = '';
+  document.getElementById('btn-next1').disabled = true;
+  document.getElementById('qr-canvas').innerHTML = '';
+  goToStep1();
+}
+
+// ── Submit deposit → write to Firebase ───────────────
+async function submitDeposit() {
+  const rawPhone = document.getElementById('input-phone').value.trim().replace(/\D/g,'');
+  if (rawPhone.length < 10 || rawPhone.length > 15) {
+    showAlert('alert-s2', t('errPhone'));
+    return;
+  }
+
+  const btn = document.getElementById('btn-deposit');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span>${t('loading')}`;
+
+  try {
+    // Re-check locker is still available
+    let snap;
+    if (db) snap = await db.ref(`lockers/${selectedLocker}`).once('value');
+    const current = db ? snap.val() : allLockers[selectedLocker];
+    if (!current || current.status !== 'available') {
+      showAlert('alert-s2', t('errOccupied'));
+      if (db) {
+        const all = await db.ref('lockers').once('value');
+        allLockers = all.val() || {};
+      }
+      updateCountBadges();
+      renderDrawers();
+      return;
+    }
+
+    // Generate token
+    const token = generateToken();
+    currentToken = token;
+    currentPhone = rawPhone;
+
+    // Write to Firebase
+    if (db) {
+      await db.ref(`lockers/${selectedLocker}`).update({
+        status: 'occupied',
+        token: token,
+        assignedAt: Date.now(),
+        receiverPhone: rawPhone
+      });
+      await db.ref(`tokens/${token}`).set({
+        locker: selectedLocker,
+        size: allLockers[selectedLocker]?.size,
+        used: false,
+        createdAt: Date.now(),
+        receiverPhone: rawPhone
+      });
+    } else {
+      allLockers[selectedLocker].status = 'occupied';
+      allLockers[selectedLocker].token = token;
+    }
+
+    // Update success screen
+    document.getElementById('s3-drawer-val').textContent =
+      `${selectedLocker} (${SIZE_LABELS[allLockers[selectedLocker]?.size] || ''})`;
+    document.getElementById('s3-phone-val').textContent = '+' + rawPhone;
+    document.getElementById('s3-token-val').textContent = token;
+
+    // Generate QR
+    document.getElementById('qr-canvas').innerHTML = '';
+    new QRCode(document.getElementById('qr-canvas'), {
+      text: token,
+      width: 180,
+      height: 180,
+      colorDark: '#111827',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.H
+    });
+
+    goToStep3();
+
+  } catch(e) {
+    showAlert('alert-s2', t('errDeposit') + ' (' + e.message + ')');
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `<span id="btn-deposit-text">${t('btnDeposit')}</span>`;
+  }
+}
+
+// ── WhatsApp Share ────────────────────────────────────
+function shareWhatsApp() {
+  if (!currentPhone || !currentToken) return;
+  const locker = selectedLocker;
+  const sizeLabel = SIZE_LABELS[allLockers[locker]?.size] || locker;
+  const msg = lang === 'ms'
+    ? `📦 *Bungkusan anda sedia untuk diambil!*\n\nLaci: *${locker}* (${sizeLabel})\nLokasi: Rak Bungkusan Pintar\n\nKod pengambilan anda:\n*${currentToken}*\n\nTunjukkan kod QR ini kepada pengimbas untuk membuka laci anda.`
+    : `📦 *Your parcel is ready for collection!*\n\nLocker: *${locker}* (${sizeLabel})\nLocation: Smart Parcel Rack\n\nYour pickup code:\n*${currentToken}*\n\nShow this QR code at the scanner to open your locker.`;
+  window.open(`https://wa.me/${currentPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+// ── Token Generator ────────────────────────────────────
+function generateToken() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let t = '';
+  for (let i = 0; i < 12; i++) {
+    if (i > 0 && i % 4 === 0) t += '-';
+    t += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return t;
+}
+
+// ── Helpers ───────────────────────────────────────────
+function show(id) { document.getElementById(id).style.display = ''; }
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+function showAlert(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 5000);
+}
+
+// ── Language ──────────────────────────────────────────
+const T = {
+  en: {
+    headerTitle: "Parcel Rack", headerSub: "Courier Portal",
+    step1: "Select Drawer", step2: "Customer Info", step3: "Done",
+    s1Title: "Select Empty Drawer",
+    s1Sub:   "Choose the drawer size that fits the parcel. Green = available.",
+    s2Title: "Customer Details",
+    s2Sub:   "Enter the customer's WhatsApp number to send the pickup link.",
+    lblPhone: "Customer WhatsApp Number",
+    hintPhone: "International format without '+'. Example: 60123456789",
+    selDrawerLbl: "Selected Drawer:",
+    btnNext1: "Next → Enter Customer Info",
+    btnDeposit: "Confirm & Generate QR",
+    btnBack: "← Back",
+    s3Title: "Locker Assigned!", s3p1: "Place the parcel inside and close the drawer.",
+    s3DrawerLbl: "Drawer:", s3PhoneLbl: "WhatsApp:", s3TokenLbl: "Pickup Code:",
+    s3QrHint: "Receiver scans this QR at the locker scanner",
+    s3p2: "Share QR via WhatsApp so the receiver can open the locker.",
+    btnWa: "Share QR via WhatsApp",
+    btnDone: "✓ Done — New Deposit",
+    errSelectDrawer: "Please select an available drawer first.",
+    errPhone: "Please enter a valid WhatsApp number (e.g. 60123456789).",
+    errDeposit: "Failed to save. Please try again.",
+    errOccupied: "Drawer is no longer available. Please select another.",
+    loading: "Saving...",
+  },
+  ms: {
+    headerTitle: "Rak Bungkusan", headerSub: "Portal Kurier",
+    step1: "Pilih Laci", step2: "Info Pelanggan", step3: "Selesai",
+    s1Title: "Pilih Laci Kosong",
+    s1Sub:   "Pilih saiz laci yang sesuai dengan bungkusan. Hijau = tersedia.",
+    s2Title: "Maklumat Pelanggan",
+    s2Sub:   "Masukkan nombor WhatsApp pelanggan untuk menghantar pautan pengambilan.",
+    lblPhone: "Nombor WhatsApp Pelanggan",
+    hintPhone: "Format antarabangsa tanpa '+'. Contoh: 60123456789",
+    selDrawerLbl: "Laci Dipilih:",
+    btnNext1: "Seterusnya → Maklumat Pelanggan",
+    btnDeposit: "Sahkan & Jana QR",
+    btnBack: "← Kembali",
+    s3Title: "Laci Ditetapkan!", s3p1: "Letakkan bungkusan di dalam dan tutup laci.",
+    s3DrawerLbl: "Laci:", s3PhoneLbl: "WhatsApp:", s3TokenLbl: "Kod Pengambilan:",
+    s3QrHint: "Penerima mengimbas QR ini di pengimbas laci",
+    s3p2: "Kongsi QR melalui WhatsApp supaya penerima boleh membuka laci.",
+    btnWa: "Kongsi QR via WhatsApp",
+    btnDone: "✓ Selesai — Deposit Baru",
+    errSelectDrawer: "Sila pilih laci yang tersedia terlebih dahulu.",
+    errPhone: "Sila masukkan nombor WhatsApp yang sah (cth. 60123456789).",
+    errDeposit: "Gagal menyimpan. Sila cuba lagi.",
+    errOccupied: "Laci tidak lagi tersedia. Sila pilih laci lain.",
+    loading: "Menyimpan...",
+  }
+};
+
+function t(key) { return T[lang][key] || key; }
+
+function toggleLang() {
+  lang = lang === 'en' ? 'ms' : 'en';
+  applyLang();
+}
+
+function applyLang() {
+  const ids = {
+    'header-title': 'headerTitle', 'header-sub': 'headerSub',
+    'step1-lbl': 'step1', 'step2-lbl': 'step2', 'step3-lbl': 'step3',
+    's1-title': 's1Title', 's1-sub': 's1Sub',
+    's2-title': 's2Title', 's2-sub': 's2Sub',
+    'lbl-phone': 'lblPhone', 'hint-phone': 'hintPhone',
+    'selected-drawer-label': 'selDrawerLbl',
+    'btn-next1-text': 'btnNext1', 'btn-deposit-text': 'btnDeposit',
+    'btn-back': 'btnBack',
+    's3-title': 's3Title', 's3-p1': 's3p1',
+    's3-drawer-lbl': 's3DrawerLbl', 's3-phone-lbl': 's3PhoneLbl',
+    's3-token-lbl': 's3TokenLbl', 's3-qr-hint': 's3QrHint',
+    's3-p2': 's3p2', 'btn-wa-text': 'btnWa', 'btn-done-text': 'btnDone',
+  };
+  Object.entries(ids).forEach(([elId, key]) => {
+    const el = document.getElementById(elId);
+    if (el) el.textContent = t(key);
+  });
+  renderDrawers();
+}
+
+// ── Boot ──────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  initLockers();
+  applyLang();
+});
+</script>
+</body>
+</html>
