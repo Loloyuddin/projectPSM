@@ -1,0 +1,10 @@
+{
+  "lockers": {
+    "A1": { "size": "S", "status": "available", "token": null, "assignedAt": null, "receiverPhone": null },
+    "A2": { "size": "M", "status": "available", "token": null, "assignedAt": null, "receiverPhone": null },
+    "A3": { "size": "L", "status": "available", "token": null, "assignedAt": null, "receiverPhone": null },
+    "A4": { "size": "XL", "status": "available", "token": null, "assignedAt": null, "receiverPhone": null }
+  },
+  "tokens": {
+  }
+}

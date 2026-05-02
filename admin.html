@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Smart Parcel Locker</title>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --primary: #1a56db;
+      --success: #057a55;
+      --danger: #c81e1e;
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    header {
+      background: #111827;
+      color: #fff;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,.2);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    header h1 { font-size: 1.15rem; font-weight: 700; }
+    header h1 small { display: block; font-size: .72rem; font-weight: 400; opacity: .6; margin-top: 1px; }
+    .admin-badge {
+      background: #dc2626;
+      color: #fff;
+      font-size: .7rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 20px;
+      letter-spacing: .5px;
+    }
+
+    main {
+      max-width: 560px;
+      margin: 28px auto;
+      padding: 0 16px 60px;
+    }
+
+    .summary-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .summary-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    }
+    .summary-card .num {
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .summary-card .lbl { font-size: .75rem; color: var(--muted); }
+    .num-free     { color: #057a55; }
+    .num-occupied { color: #dc2626; }
+    .num-total    { color: #1a56db; }
+
+    .section-title {
+      font-size: .8rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .size-group { margin-bottom: 20px; }
+    .size-label {
+      font-size: .85rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .size-label span {
+      font-size: .72rem;
+      font-weight: 400;
+      color: var(--muted);
+    }
+
+    .locker-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .locker-row {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05);
+      border: 1.5px solid var(--border);
+      transition: border-color .2s;
+    }
+    .locker-row.occupied { border-color: #fca5a5; background: #fff8f8; }
+    .locker-row.available { border-color: #6ee7b7; background: #f0fdf9; }
+
+    .locker-id {
+      font-size: 1.1rem;
+      font-weight: 800;
+      min-width: 36px;
+      color: var(--text);
+    }
+
+    .locker-info { flex: 1; }
+    .locker-status-text {
+      font-size: .82rem;
+      font-weight: 600;
+    }
+    .locker-status-text.free     { color: #057a55; }
+    .locker-status-text.occupied { color: #dc2626; }
+    .locker-meta {
+      font-size: .72rem;
+      color: var(--muted);
+      margin-top: 2px;
+      font-family: monospace;
+    }
+
+    .badge {
+      font-size: .65rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 8px;
+    }
+    .badge-free     { background: #d1fae5; color: #065f46; }
+    .badge-occupied { background: #fee2e2; color: #991b1b; }
+
+    .btn-reset {
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: .8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .btn-reset:hover { background: #b91c1c; }
+    .btn-reset:disabled {
+      background: var(--border);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+    .btn-occupy {
+      background: #1a56db;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: .8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      white-space: nowrap;
+    }
+    .btn-occupy:hover { background: #1648c8; }
+    .btn-occupy:disabled {
+      background: var(--border);
+      color: var(--muted);
+      cursor: not-allowed;
+    }
+    .btn-group { display: flex; gap: 6px; }
+    /* Occupy modal phone input */
+    .modal-input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-size: .9rem;
+      margin-bottom: 16px;
+      outline: none;
+      text-align: center;
+      letter-spacing: .05em;
+    }
+    .modal-input:focus { border-color: #1a56db; box-shadow: 0 0 0 3px rgba(26,86,219,.1); }
+    .modal-hint { font-size: .75rem; color: var(--muted); margin-top: -10px; margin-bottom: 14px; }
+
+    /* Confirm modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 16px;
+      padding: 28px 24px;
+      width: 90%;
+      max-width: 340px;
+      box-shadow: 0 8px 32px rgba(0,0,0,.15);
+      text-align: center;
+    }
+    .modal-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .modal h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+    .modal p { font-size: .88rem; color: var(--muted); margin-bottom: 20px; }
+    .modal-locker {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #dc2626;
+      background: #fee2e2;
+      padding: 8px 20px;
+      border-radius: 8px;
+      display: inline-block;
+      margin-bottom: 20px;
+    }
+    .modal-btns { display: flex; gap: 10px; }
+    .btn-confirm {
+      flex: 1;
+      padding: 12px;
+      background: #dc2626;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: .9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .btn-confirm:hover { background: #b91c1c; }
+    .btn-cancel {
+      flex: 1;
+      padding: 12px;
+      background: transparent;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      transition: border-color .2s;
+    }
+    .btn-cancel:hover { border-color: var(--primary); color: var(--primary); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #111827;
+      color: #fff;
+      padding: 12px 24px;
+      border-radius: 10px;
+      font-size: .88rem;
+      font-weight: 600;
+      transition: transform .3s ease;
+      z-index: 200;
+      white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.success { background: #057a55; }
+    .toast.error   { background: #dc2626; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: .82rem;
+      text-decoration: none;
+      margin-bottom: 20px;
+      transition: color .2s;
+    }
+    .back-link:hover { color: var(--primary); }
+    /* ── Nav ── */
+    .nav-bar {
+      background: #1f2937;
+      display: flex;
+      gap: 10px;
+      padding: 10px 24px;
+      border-bottom: 1px solid #374151;
+    }
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #374151;
+      border: 1px solid #4b5563;
+      color: #d1d5db;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: .8rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all .2s;
+    }
+    .nav-link:hover { background: #4b5563; color: #fff; }
+
+    /* ── Login Overlay ── */
+    #login-overlay {
+      position: fixed;
+      inset: 0;
+      background: #111827;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .login-card {
+      background: #1f2937;
+      border-radius: 16px;
+      padding: 36px 28px;
+      width: 90%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .login-card h2 {
+      color: #fff;
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .login-card p {
+      color: #9ca3af;
+      font-size: .85rem;
+      margin-bottom: 24px;
+    }
+    .login-input {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1.5px solid #374151;
+      background: #111827;
+      color: #fff;
+      font-size: 1.2rem;
+      letter-spacing: .3em;
+      text-align: center;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .login-input:focus { border-color: #1a56db; }
+    .login-btn {
+      width: 100%;
+      padding: 12px;
+      background: #1a56db;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: .95rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .login-btn:hover { background: #1648c8; }
+    .login-error {
+      color: #f87171;
+      font-size: .82rem;
+      margin-top: 8px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Login Overlay -->
+<div id="login-overlay">
+  <div class="login-card">
+    <div style="font-size:2rem;margin-bottom:12px;">🔐</div>
+    <h2>Admin Access</h2>
+    <p>Enter password to continue</p>
+    <input type="password" class="login-input" id="admin-password"
+      placeholder="••••" maxlength="10"
+      onkeydown="if(event.key==='Enter') checkPassword()" />
+    <button class="login-btn" onclick="checkPassword()">Login</button>
+    <div class="login-error" id="login-error">Incorrect password. Try again.</div>
+  </div>
+</div>
+
+
+<header>
+  <div class="brand">
+    <div>
+      <h1>Smart Parcel Locker <small>Admin Panel</small></h1>
+    </div>
+  </div>
+  <span class="admin-badge">ADMIN</span>
+</header>
+<nav class="nav-bar">
+  <a href="index.html" class="nav-link">📦 Courier Portal</a>
+  <a href="pickup.html" class="nav-link">🔑 Pickup Page</a>
+</nav>
+
+<main>
+
+  <!-- Summary -->
+  <div class="summary-row">
+    <div class="summary-card">
+      <div class="num num-total" id="total-count">—</div>
+      <div class="lbl">Total Lockers</div>
+    </div>
+    <div class="summary-card">
+      <div class="num num-free" id="free-count">—</div>
+      <div class="lbl">Available</div>
+    </div>
+    <div class="summary-card">
+      <div class="num num-occupied" id="occupied-count">—</div>
+      <div class="lbl">Occupied</div>
+    </div>
+  </div>
+
+  <div class="section-title">All Lockers</div>
+  <div id="locker-container">
+    <div class="loading-state">Loading lockers...</div>
+  </div>
+</main>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-icon">🔓</div>
+    <h2>Reset this locker?</h2>
+    <p>This will mark the locker as available and clear its token.</p>
+    <div class="modal-locker" id="modal-locker-id">—</div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-confirm" id="btn-confirm-reset" onclick="confirmReset()">Reset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Reset Modal -->
+<!-- (existing modal stays) -->
+
+<!-- Occupy Modal -->
+<div class="modal-overlay" id="occupy-modal">
+  <div class="modal">
+    <div class="modal-icon">🔒</div>
+    <h2>Occupy this locker?</h2>
+    <p>This will mark the locker as occupied and generate a token.</p>
+    <div class="modal-locker" id="occupy-locker-id" style="background:#eff6ff;color:#1a56db;border:1.5px solid #bfdbfe;">—</div>
+    <input type="tel" class="modal-input" id="occupy-phone" placeholder="60123456789 (optional)" maxlength="15" />
+    <p class="modal-hint">Receiver WhatsApp number (optional)</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeOccupyModal()">Cancel</button>
+      <button class="btn-confirm" id="btn-confirm-occupy" onclick="confirmOccupy()" style="background:#1a56db">Occupy</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // ── Firebase Config ───────────────────────────────────
+  const firebaseConfig = {
+    apiKey:            "AIzaSyDZzqsU4pJMS2hQMaQFXtQZotQ6yUau6PY",
+    authDomain:        "sprs-uthm.firebaseapp.com",
+    databaseURL:       "https://sprs-uthm-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId:         "sprs-uthm",
+    storageBucket:     "sprs-uthm.firebasestorage.app",
+    messagingSenderId: "840918250009",
+    appId:             "1:840918250009:web:ff0eb781c2196174e8f088",
+    
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+
+  const SIZES = ['S','M','L','XL'];
+  const SIZE_LABELS = { S: 'Small', M: 'Medium', L: 'Large', XL: 'Extra Large' };
+  let allLockers = {};
+  let lockerToReset = null;
+
+  // ── Load & listen ─────────────────────────────────────
+  db.ref('lockers').on('value', snap => {
+    allLockers = snap.val() || {};
+    renderAll();
+  });
+
+  function renderAll() {
+    const total    = Object.keys(allLockers).length;
+    const free     = Object.values(allLockers).filter(l => l.status === 'available').length;
+    const occupied = total - free;
+
+    document.getElementById('total-count').textContent    = total;
+    document.getElementById('free-count').textContent     = free;
+    document.getElementById('occupied-count').textContent = occupied;
+
+    const container = document.getElementById('locker-container');
+    container.innerHTML = '';
+
+    SIZES.forEach(sz => {
+      const group = Object.entries(allLockers)
+        .filter(([, v]) => v.size === sz)
+        .sort(([a], [b]) => a.localeCompare(b));
+      if (group.length === 0) return;
+
+      const section = document.createElement('div');
+      section.className = 'size-group';
+      section.innerHTML = `
+        <div class="size-label">
+          ${sz} — ${SIZE_LABELS[sz]}
+          <span>${group.filter(([,v]) => v.status === 'available').length}/${group.length} available</span>
+        </div>
+        <div class="locker-list" id="group-${sz}"></div>
+      `;
+      container.appendChild(section);
+
+      const list = section.querySelector(`#group-${sz}`);
+      group.forEach(([id, locker]) => {
+        const isOccupied = locker.status !== 'available';
+        const assignedDate = locker.assignedAt
+          ? new Date(locker.assignedAt).toLocaleString('en-MY', { dateStyle: 'short', timeStyle: 'short' })
+          : null;
+
+        const row = document.createElement('div');
+        row.className = `locker-row ${isOccupied ? 'occupied' : 'available'}`;
+        row.innerHTML = `
+          <div class="locker-id">${id}</div>
+          <div class="locker-info">
+            <div class="locker-status-text ${isOccupied ? 'occupied' : 'free'}">
+              ${isOccupied ? '🔒 Occupied' : '✅ Available'}
+            </div>
+            ${isOccupied && locker.token
+              ? `<div class="locker-meta">Token: ${locker.token}</div>`
+              : ''}
+            ${isOccupied && assignedDate
+              ? `<div class="locker-meta">Since: ${assignedDate}</div>`
+              : ''}
+            ${isOccupied && locker.receiverPhone
+              ? `<div class="locker-meta">Phone: +${locker.receiverPhone}</div>`
+              : ''}
+          </div>
+          <span class="badge ${isOccupied ? 'badge-occupied' : 'badge-free'}">
+            ${isOccupied ? 'OCCUPIED' : 'FREE'}
+          </span>
+          <div class="btn-group">
+            <button class="btn-occupy" ${isOccupied ? 'disabled' : ''} onclick="promptOccupy('${id}')">
+              Occupy
+            </button>
+            <button class="btn-reset" ${!isOccupied ? 'disabled' : ''} onclick="promptReset('${id}')">
+              Reset
+            </button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    });
+  }
+
+  // ── Reset flow ────────────────────────────────────────
+  function promptReset(id) {
+    lockerToReset = id;
+    document.getElementById('modal-locker-id').textContent = id;
+    document.getElementById('modal').classList.add('show');
+  }
+
+  function closeModal() {
+    lockerToReset = null;
+    document.getElementById('modal').classList.remove('show');
+  }
+
+  async function confirmReset() {
+    if (!lockerToReset) return;
+    const btn = document.getElementById('btn-confirm-reset');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Resetting...';
+
+    try {
+      const locker = allLockers[lockerToReset];
+      const oldToken = locker?.token;
+
+      // Reset locker
+      await db.ref(`lockers/${lockerToReset}`).update({
+        status: 'available',
+        token: null,
+        assignedAt: null,
+        receiverPhone: null
+      });
+
+      // Delete token from Firebase completely
+      if (oldToken) {
+        await db.ref(`tokens/${oldToken}`).remove();
+      }
+
+      closeModal();
+      showToast(`Locker ${lockerToReset} reset successfully`, 'success');
+    } catch(e) {
+      showToast('Reset failed: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Reset';
+    }
+  }
+
+  // ── Occupy flow ──────────────────────────────────────
+  let lockerToOccupy = null;
+
+  function promptOccupy(id) {
+    lockerToOccupy = id;
+    document.getElementById('occupy-locker-id').textContent = id;
+    document.getElementById('occupy-phone').value = '';
+    document.getElementById('occupy-modal').classList.add('show');
+  }
+
+  function closeOccupyModal() {
+    lockerToOccupy = null;
+    document.getElementById('occupy-modal').classList.remove('show');
+  }
+
+  function generateToken() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let token = '';
+    for (let i = 0; i < 12; i++) {
+      if (i > 0 && i % 4 === 0) token += '-';
+      token += chars[Math.floor(Math.random() * chars.length)];
+    }
+    return token;
+  }
+
+  async function confirmOccupy() {
+    if (!lockerToOccupy) return;
+    const btn = document.getElementById('btn-confirm-occupy');
+    const phone = document.getElementById('occupy-phone').value.trim().replace(/\D/g,'');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Saving...';
+
+    try {
+      const token = generateToken();
+      await db.ref(`lockers/${lockerToOccupy}`).update({
+        status: 'occupied',
+        token: token,
+        assignedAt: Date.now(),
+        receiverPhone: phone || null
+      });
+      await db.ref(`tokens/${token}`).set({
+        locker: lockerToOccupy,
+        size: allLockers[lockerToOccupy]?.size,
+        used: false,
+        createdAt: Date.now(),
+        receiverPhone: phone || null
+      });
+      closeOccupyModal();
+      showToast(`Locker ${lockerToOccupy} occupied — Token: ${token}`, 'success');
+    } catch(e) {
+      showToast('Failed: ' + e.message, 'error');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Occupy';
+    }
+  }
+
+  // ── Toast ─────────────────────────────────────────────
+  function showToast(msg, type = 'success') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `toast ${type} show`;
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  // ── Admin Password ────────────────────────────────────
+  const ADMIN_PASSWORD = "1234";
+
+  function checkPassword() {
+    const input = document.getElementById("admin-password").value;
+    if (input === ADMIN_PASSWORD) {
+      document.getElementById("login-overlay").style.display = "none";
+      document.getElementById("admin-password").value = "";
+    } else {
+      document.getElementById("login-error").style.display = "block";
+      document.getElementById("admin-password").value = "";
+      document.getElementById("admin-password").focus();
+      setTimeout(() => {
+        document.getElementById("login-error").style.display = "none";
+      }, 3000);
+    }
+  }
+
+  // Show login on load
+  window.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("admin-password").focus();
+  });
+</script>
+</body>
+</html>
